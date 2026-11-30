@@ -15,7 +15,7 @@ The vivosmart 5 has no Basketball activity, so basketball is recorded as
 
 Safe to re-run: anything already converted is skipped.
 
-Garmin auth is the same as golf-tracker/fetch_golf.py, in order of preference:
+Garmin auth (saved tokens, never a password), in order of preference:
   1. GARMIN_TOKENS env var  - the contents of garmin_tokens.json (GitHub Actions)
   2. ~/.garminconnect       - tokens saved by a previous interactive login (local)
 

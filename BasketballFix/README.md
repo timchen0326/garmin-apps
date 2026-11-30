@@ -31,23 +31,24 @@ In Actions, set `LOOKBACK_DAYS` / `MIN_MINUTES` as repository **variables**
 
 ## 1. Garmin tokens
 
-The script uses the same login as `golf-tracker/fetch_golf.py`: the
-`GARMIN_TOKENS` env var (the contents of `garmin_tokens.json`) or, locally, the
-tokens already saved in `~/.garminconnect`. No new login is needed.
+The script logs in with saved Garmin tokens, never with your password: the
+`GARMIN_TOKENS` env var (the contents of `garmin_tokens.json`) in Actions, or
+locally the tokens saved in `~/.garminconnect`.
 
-GitHub secrets belong to a single repo, so add the same value to this repo too:
+Put the tokens in the repo secret:
 
 ```
-pbcopy < ~/.garminconnect/garmin_tokens.json
+gh secret set GARMIN_TOKENS < ~/.garminconnect/garmin_tokens.json
 ```
 
-Repo > Settings > Secrets and variables > Actions > New repository secret:
-`GARMIN_TOKENS`, then paste.
+Garmin may block GitHub's IPs, and tokens refreshed in Actions aren't saved
+back to the secret. If runs start failing with auth errors, log in again
+locally (this writes fresh tokens to `~/.garminconnect`; it asks for an MFA
+code only if your account uses one), then rerun the `gh secret set` line:
 
-The same risks as golf-tracker apply. Garmin may block GitHub's IPs, and tokens
-refreshed in Actions aren't saved back to the secret. If runs start failing with
-auth errors, log in again locally and paste the fresh `garmin_tokens.json` into
-both repos.
+```
+python -c 'import getpass; from garminconnect import Garmin; Garmin(input("Email: "), getpass.getpass(), prompt_mfa=lambda: input("MFA code: ")).login("~/.garminconnect")'
+```
 
 ## 2. Strava refresh token with write access
 
