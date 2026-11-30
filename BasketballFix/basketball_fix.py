@@ -4,9 +4,11 @@
 The vivosmart 5 has no Basketball activity, so basketball is recorded as
 "Other". This script:
 
-  1. Finds Garmin activities from the last LOOKBACK_DAYS days with typeKey
-     "other" that are at least MIN_MINUTES long, and changes them to
-     "basketball" (typeId etc. looked up with get_activity_types()).
+  1. Finds Garmin activities from the last LOOKBACK_DAYS days that were
+     recorded on the vivosmart 5 (DEVICE_NAME), have typeKey "other" and are
+     at least MIN_MINUTES long, and changes them to "basketball" (typeId etc.
+     looked up with get_activity_types()). Activities from other watches and
+     hand-entered ones are never touched.
   2. Matches every basketball activity in that window (just converted or
      already basketball) to a Strava activity by start time (within
      MATCH_SECONDS) and sets its sport_type to "Basketball" if needed.
@@ -24,11 +26,14 @@ Strava auth: STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_REFRESH_TOKEN
 skipped with a warning.
 
 Options (env vars): LOOKBACK_DAYS (default 3), MIN_MINUTES (default 20),
-DRY_RUN=1 to log what would change without changing anything.
+DEVICE_NAME (default "vivosmart 5", matched against your Garmin device names,
+accents and case ignored), DRY_RUN=1 to log what would change without
+changing anything.
 """
 import datetime as dt
 import os
 import sys
+import unicodedata
 
 import requests
 from garminconnect import Garmin
@@ -36,6 +41,7 @@ from garminconnect import Garmin
 LOOKBACK_DAYS = int(os.environ.get("LOOKBACK_DAYS") or 3)
 MIN_MINUTES = float(os.environ.get("MIN_MINUTES") or 20)
 DRY_RUN = os.environ.get("DRY_RUN", "").lower() in ("1", "true", "yes")
+DEVICE_NAME = os.environ.get("DEVICE_NAME") or "vivosmart 5"
 MATCH_SECONDS = 180
 
 SOURCE_KEY = "other"
@@ -68,6 +74,25 @@ def basketball_type(client: Garmin) -> dict:
     sys.exit(f"ERROR: Garmin has no activity type with typeKey '{TARGET_KEY}'. Nothing changed.")
 
 
+def _norm(s: str) -> str:
+    # "vívosmart 5" -> "vivosmart 5"
+    return unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower().strip()
+
+
+def device_ids(client: Garmin) -> set[int]:
+    """Garmin device ids whose name matches DEVICE_NAME."""
+    want = _norm(DEVICE_NAME)
+    ids = {
+        int(d["deviceId"])
+        for d in client.get_devices() or []
+        if d.get("deviceId")
+        and any(want in _norm(d.get(k)) for k in ("productDisplayName", "displayName"))
+    }
+    if not ids:
+        sys.exit(f"ERROR: no Garmin device named like '{DEVICE_NAME}' on this account. Nothing changed.")
+    return ids
+
+
 def garmin_start(act: dict) -> dt.datetime:
     # startTimeGMT looks like "2026-11-29 18:04:11" (UTC).
     return dt.datetime.strptime(act["startTimeGMT"][:19], "%Y-%m-%d %H:%M:%S").replace(
@@ -81,8 +106,9 @@ def describe(act: dict) -> str:
 
 
 def fix_garmin(client: Garmin, since: dt.datetime) -> list[dict]:
-    """Convert qualifying "other" activities. Returns every basketball activity in the window."""
+    """Convert qualifying "other" activities. Returns every vivosmart basketball activity in the window."""
     target = basketball_type(client)
+    devices = device_ids(client)
     today = dt.date.today()
     # Garmin filters by local date; pad a day each side and filter on GMT below.
     acts = client.get_activities_by_date(
@@ -95,6 +121,12 @@ def fix_garmin(client: Garmin, since: dt.datetime) -> list[dict]:
         if not act.get("startTimeGMT") or garmin_start(act) < since:
             continue
         key = (act.get("activityType") or {}).get("typeKey")
+        if key not in (TARGET_KEY, SOURCE_KEY):
+            continue
+        if act.get("deviceId") not in devices:
+            # Other watch (e.g. the S62) or hand-entered (deviceId 0): leave alone.
+            log(f"Garmin: not from {DEVICE_NAME}, skipped  {describe(act)}")
+            continue
         if key == TARGET_KEY:
             log(f"Garmin: already basketball  {describe(act)}")
             basketball.append(act)

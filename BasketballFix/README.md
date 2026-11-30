@@ -4,9 +4,12 @@ The vívosmart 5 has no Basketball activity, so basketball gets recorded as
 **Other**. Garmin syncs every activity to Strava when it uploads, and a later
 type change in Garmin never reaches Strava. `basketball_fix.py` fixes both:
 
-1. Garmin: every `other` activity from the last 3 days that is at least 20
-   minutes long becomes `basketball` (type looked up with `get_activity_types()`).
-2. Strava: each of those, and any Garmin activity in the window that is
+1. Garmin: every `other` activity from the last 3 days that was **recorded on
+   the vívosmart 5** and is at least 20 minutes long becomes `basketball` (type
+   looked up with `get_activity_types()`). Activities from other watches (the
+   S62) and hand-entered ones are never touched. The device is found by name in
+   your Garmin device list, so no device ID is hardcoded.
+2. Strava: each of those, and any vívosmart activity in the window that is
    already basketball, is matched to a Strava activity by start time (within
    180 s) and set to `sport_type: "Basketball"` if it isn't already.
 
@@ -24,6 +27,7 @@ The workflow also runs once a day as a safety net, and by hand from the Actions 
 |---|---|---|
 | `LOOKBACK_DAYS` | 3 | Days to look back |
 | `MIN_MINUTES` | 20 | Shorter "Other" activities are left alone |
+| `DEVICE_NAME` | `vivosmart 5` | Only activities from a Garmin device with this in its name (accents and case ignored) |
 | `DRY_RUN` | off | `1` logs what would change and changes nothing |
 
 In Actions, set `LOOKBACK_DAYS` / `MIN_MINUTES` as repository **variables**
