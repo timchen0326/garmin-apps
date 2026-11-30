@@ -1,0 +1,6 @@
+name = "basketball-relay"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# All settings are secrets, set with `npx wrangler secret put NAME`:
+#   VERIFY_TOKEN, ATHLETE_ID, GITHUB_TOKEN, GITHUB_REPO

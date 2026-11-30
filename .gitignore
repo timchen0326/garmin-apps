@@ -25,3 +25,8 @@ node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# BasketballFix: Garmin tokens and Python cache
+garmin_tokens.json
+.garminconnect/
+__pycache__/
