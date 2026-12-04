@@ -24,7 +24,7 @@ need to be added to each app's `manifest.xml` and checked for screen layout.
 | [Orrery](Orrery/) | Standalone face |
 
 `Tools/fit_sport.py` rewrites the sport type of an exported FIT file.
-[BasketballFix](BasketballFix/) retags vívosmart "Other" sessions as basketball in Garmin Connect and Strava (GitHub Action + Strava webhook relay).
+[BasketballFix](BasketballFix/) works out what each vívosmart "Other" session really was (basketball, badminton, bouldering, strength: from its name, your calendar, or your own past sessions) and retags it in Garmin Connect and Strava (GitHub Action + Strava webhook relay).
 
 ### Secrets (not in the repo)
 

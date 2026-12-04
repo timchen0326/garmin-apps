@@ -1,4 +1,4 @@
-name: Basketball retag
+name: Sport retag (basketball / badminton / bouldering)
 
 on:
   repository_dispatch:
@@ -31,9 +31,12 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install --upgrade garminconnect curl_cffi requests
+        run: pip install --upgrade garminconnect curl_cffi requests icalendar recurring_ical_events
 
-      - name: Retag basketball in Garmin and Strava
+      - name: Classifier self-test (offline)
+        run: python -m unittest -q
+
+      - name: Retag sessions in Garmin and Strava
         env:
           GARMIN_TOKENS: ${{ secrets.GARMIN_TOKENS }}
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
@@ -41,4 +44,10 @@ jobs:
           STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
           LOOKBACK_DAYS: ${{ vars.LOOKBACK_DAYS }}
           MIN_MINUTES: ${{ vars.MIN_MINUTES }}
+          HISTORY_DAYS: ${{ vars.HISTORY_DAYS }}
+          FALLBACK: ${{ vars.FALLBACK }}
+          FALLBACK_MIN_SPM: ${{ vars.FALLBACK_MIN_SPM }}
+          RENAME: ${{ vars.RENAME }}
+          CALENDAR_TZ: ${{ vars.CALENDAR_TZ }}
+          CALENDAR_ICS_URL: ${{ secrets.CALENDAR_ICS_URL }}   # optional
         run: python basketball_fix.py
