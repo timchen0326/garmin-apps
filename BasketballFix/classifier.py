@@ -3,18 +3,17 @@
 Pure logic, no network: basketball_fix.py does the Garmin / Strava / calendar
 I/O and hands the data in here, so this file can be tested offline.
 
-Signals, strongest first. The first one that is sure wins:
+Everything is recorded as "Other", so the name says nothing. Signals,
+strongest first. The first one that is sure wins:
 
-  1. Name     - the activity name contains a sport keyword ("Badminton w/ Sally").
-                Rename it in the Garmin app before it syncs and that's what it becomes.
-  2. Calendar - a calendar event overlapping the session has a sport keyword
+  1. Calendar - a calendar event overlapping the session has a sport keyword
                 in its title ("Climbing gym", "Pickup hoops").
-  3. History  - k-nearest-neighbours against your own already-labelled
+  2. History  - k-nearest-neighbours against your own already-labelled
                 sessions (basketball / badminton / bouldering / strength, from
                 any watch): duration, heart rate, steps per minute, calories
                 per minute, time of day and day of week. Every correction you
                 make in Garmin becomes training data for the next run.
-  4. Fallback - FALLBACK sport (default basketball, the old behaviour), but only
+  3. Fallback - FALLBACK sport (default basketball, the old behaviour), but only
                 when the session was active enough on your feet
                 (FALLBACK_MIN_SPM steps/min). Otherwise it stays "Other" and
                 the log says why.
@@ -220,12 +219,6 @@ def decide(
     settings: Settings,
     sports: dict = SPORTS,
 ) -> Decision:
-    name = act.get("activityName")
-    if not is_default_name(name):
-        s = sport_from_text(name, sports)
-        if s:
-            return Decision(s, "activity name")
-
     s, why = calendar_sport(act, events, sports)
     if s:
         return Decision(s, why)

@@ -74,11 +74,6 @@ class Classify(unittest.TestCase):
         d = C.decide(a, self.knn, [], self.s)
         self.assertNotEqual(d.sport, "basketball", d.reason)
 
-    def test_name_wins(self):
-        a = act("2026-11-26 20:05", 85, 150, 183, 85 * 88, 85 * 11, name="Badminton with Sally")
-        d = C.decide(a, self.knn, [], self.s)
-        self.assertEqual((d.sport, d.reason), ("badminton", "activity name"))
-
     def test_calendar_beats_history(self):
         a = act("2026-11-26 20:05", 85, 150, 183, 85 * 88, 85 * 11)
         s = dt.datetime(2026, 11, 27, 4, 0, tzinfo=UTC)  # 20:00 PST

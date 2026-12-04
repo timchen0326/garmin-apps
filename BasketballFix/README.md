@@ -29,20 +29,20 @@ Sports whose Garmin type doesn't exist on your account are skipped. Edit
 `classifier.py` checks these in order, and the first one that's sure wins.
 The Actions log shows which one decided each session.
 
-1. **Activity name.** If you rename a session in the Garmin app before it
-   syncs (`Badminton w/ Sally`), the keyword in the name decides.
-2. **Calendar (optional).** A calendar event overlapping at least half the
+Every session is recorded as **Other**, so its name doesn't help.
+
+1. **Calendar (optional).** A calendar event overlapping at least half the
    session, or starting within 30 min of it, with a keyword in its title
    (`Climbing gym`, `Pickup hoops`, `羽球`). Set the `CALENDAR_ICS_URL` secret
    to your calendar's private iCal link (the same one `Athlete/relay` uses).
    Event titles are never written to the log.
-3. **Your history.** k-nearest-neighbours over your labelled sessions from the
+2. **Your history.** k-nearest-neighbours over your labelled sessions from the
    last 180 days, from any watch: duration, average/max HR, steps/min,
    calories/min, time of day, day of week. It only answers when its 5
    nearest neighbours mostly agree (≥ 60%) and the session isn't unlike
    everything it has seen. **Every type you correct in Garmin becomes training
    data**, so it improves as you go.
-4. **Fallback.** `FALLBACK` (basketball) if the session averaged at least
+3. **Fallback.** `FALLBACK` (basketball) if the session averaged at least
    `FALLBACK_MIN_SPM` (30) steps/min, or had no step data. Otherwise it stays
    **Other** and the log says why. Fix it by hand and it learns from that.
 
