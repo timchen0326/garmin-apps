@@ -6,13 +6,25 @@
 //   ATHLETE_ID    your numeric Strava athlete id
 //   GITHUB_TOKEN  fine-grained token for this repo, Contents: read and write
 //   GITHUB_REPO   "owner/repo"
+//   GITHUB_REPOS  optional, comma-separated "owner/repo,owner/other" to notify
+//                 several repos (e.g. garmin-apps and golf-shot-map); the token
+//                 needs Contents: read and write on each of them
 //
 // Strava events are not signed, so only creates owned by ATHLETE_ID trigger a
 // run. Update events are ignored, so the script's own sport_type change does
 // not start another run.
 
+function repos(env) {
+  return (env.GITHUB_REPOS || env.GITHUB_REPO || "")
+    .split(",").map((r) => r.trim()).filter(Boolean);
+}
+
 async function dispatch(env, event) {
-  const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
+  await Promise.all(repos(env).map((repo) => dispatchTo(env, repo, event)));
+}
+
+async function dispatchTo(env, repo, event) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
@@ -26,7 +38,7 @@ async function dispatch(env, event) {
       client_payload: { activity_id: event.object_id },
     }),
   });
-  if (!res.ok) console.log("github dispatch failed", res.status, await res.text());
+  if (!res.ok) console.log("github dispatch failed", repo, res.status, await res.text());
 }
 
 export default {
