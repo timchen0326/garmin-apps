@@ -1,19 +1,54 @@
-# Basketball retag
+# Sport retag (BasketballFix)
 
-The vívosmart 5 has no Basketball activity, so basketball gets recorded as
-**Other**. Garmin syncs every activity to Strava when it uploads, and a later
-type change in Garmin never reaches Strava. `basketball_fix.py` fixes both:
+The vívosmart 5 has no Basketball, Badminton or Bouldering activity, so those
+get recorded as **Other**. Garmin syncs every activity to Strava when it
+uploads, and a later type change in Garmin never reaches Strava.
+`basketball_fix.py` works out what each session really was and fixes both:
 
-1. Garmin: every `other` activity from the last 3 days that was **recorded on
-   the vívosmart 5** and is at least 20 minutes long becomes `basketball` (type
-   looked up with `get_activity_types()`). Activities from other watches (the
-   S62) and hand-entered ones are never touched. The device is found by name in
-   your Garmin device list, so no device ID is hardcoded.
-2. Strava: each of those, and any vívosmart activity in the window that is
-   already basketball, is matched to a Strava activity by start time (within
-   180 s) and set to `sport_type: "Basketball"` if it isn't already.
+1. **Garmin:** every `other` activity from the last 3 days that was **recorded
+   on the vívosmart 5** and is at least 20 minutes long gets classified
+   (below), then its type changes, and its name too if it's still Garmin's
+   default (`Richmond Other` → `Richmond Badminton`). Activities from other
+   watches (the S62) and hand-entered ones are never touched.
+2. **Strava:** each vívosmart session in the window with one of the sports is
+   matched to its Strava activity by start time (within 180 s) and given the
+   same sport type and name.
 
-Re-running it is safe. Anything already converted is skipped.
+| Sport | Garmin type | Strava sport_type |
+|---|---|---|
+| Basketball | `basketball` | `Basketball` |
+| Badminton | `badminton` | `Badminton` |
+| Bouldering | `bouldering` (or `indoor_climbing`) | `RockClimbing` |
+| Strength | `strength_training` | `WeightTraining` |
+
+Sports whose Garmin type doesn't exist on your account are skipped. Edit
+`SPORTS` in `classifier.py` to add more (keywords included).
+
+## How it decides
+
+`classifier.py` checks these in order, and the first one that's sure wins.
+The Actions log shows which one decided each session.
+
+1. **Activity name.** If you rename a session in the Garmin app before it
+   syncs (`Badminton w/ Sally`), the keyword in the name decides.
+2. **Calendar (optional).** A calendar event overlapping at least half the
+   session, or starting within 30 min of it, with a keyword in its title
+   (`Climbing gym`, `Pickup hoops`, `羽球`). Set the `CALENDAR_ICS_URL` secret
+   to your calendar's private iCal link (the same one `Athlete/relay` uses).
+   Event titles are never written to the log.
+3. **Your history.** k-nearest-neighbours over your labelled sessions from the
+   last 180 days, from any watch: duration, average/max HR, steps/min,
+   calories/min, time of day, day of week. It only answers when its 5
+   nearest neighbours mostly agree (≥ 60%) and the session isn't unlike
+   everything it has seen. **Every type you correct in Garmin becomes training
+   data**, so it improves as you go.
+4. **Fallback.** `FALLBACK` (basketball) if the session averaged at least
+   `FALLBACK_MIN_SPM` (30) steps/min, or had no step data. Otherwise it stays
+   **Other** and the log says why. Fix it by hand and it learns from that.
+
+> **One-time cleanup:** before this version, every vívosmart Other became
+> basketball. Re-type the old ones that were really badminton or bouldering in
+> Garmin Connect, or the history step learns the wrong thing.
 
 ```
 watch -> Garmin Connect -> auto-sync -> Strava --webhook--> relay/worker.js
@@ -21,17 +56,24 @@ watch -> Garmin Connect -> auto-sync -> Strava --webhook--> relay/worker.js
                                                   --> basketball_fix.py (Garmin + Strava)
 ```
 
-The workflow also runs once a day as a safety net, and by hand from the Actions tab.
+The workflow also runs once a day as a safety net, and by hand from the
+Actions tab. It runs the offline tests (`python -m unittest`) first.
 
 | Env var | Default | |
 |---|---|---|
-| `LOOKBACK_DAYS` | 3 | Days to look back |
+| `LOOKBACK_DAYS` | 3 | Days to look back for sessions to fix |
 | `MIN_MINUTES` | 20 | Shorter "Other" activities are left alone |
+| `HISTORY_DAYS` | 180 | Days of labelled sessions to learn from |
+| `FALLBACK` | `basketball` | Sport when nothing else is sure; `none` leaves it as Other |
+| `FALLBACK_MIN_SPM` | 30 | Fallback only applies at or above this many steps/min |
+| `RENAME` | 1 | `0` changes types only, never names |
+| `CALENDAR_ICS_URL` | unset | Private iCal link (set as a **secret**) |
+| `CALENDAR_TZ` | `America/Vancouver` | Zone for calendar times that don't carry one |
 | `DEVICE_NAME` | `vivosmart 5` | Only activities from a Garmin device with this in its name (accents and case ignored) |
 | `DRY_RUN` | off | `1` logs what would change and changes nothing |
 
-In Actions, set `LOOKBACK_DAYS` / `MIN_MINUTES` as repository **variables**
-(Settings > Secrets and variables > Actions > Variables) to override them.
+In Actions, set everything except `CALENDAR_ICS_URL` as repository
+**variables** (Settings > Secrets and variables > Actions > Variables).
 
 ## 1. Garmin tokens
 
@@ -84,6 +126,7 @@ and update the `STRAVA_REFRESH_TOKEN` secret.
 | `STRAVA_CLIENT_ID` | from the Strava API settings page |
 | `STRAVA_CLIENT_SECRET` | from the Strava API settings page |
 | `STRAVA_REFRESH_TOKEN` | from step 2 |
+| `CALENDAR_ICS_URL` | optional, your calendar's private iCal link |
 
 ## 4. Deploy the webhook relay
 
@@ -129,18 +172,18 @@ To remove it: `curl -X DELETE "https://www.strava.com/api/v3/push_subscriptions/
 1. **Locally, dry run** (uses `~/.garminconnect`):
    ```
    source ~/Desktop/garmin-env/bin/activate
-   pip install requests
+   pip install requests icalendar recurring_ical_events
    cd BasketballFix
    DRY_RUN=1 LOOKBACK_DAYS=14 python basketball_fix.py
    ```
    Add the three `STRAVA_*` env vars to include the Strava check.
-2. **Actions**: Actions tab > Basketball retag > Run workflow. Read the log.
+2. **Actions**: Actions tab > Sport retag > Run workflow. Read the log.
 3. **End to end**: record a short **Other** activity on the watch and sync it.
    Within a minute of it reaching Strava, a `repository_dispatch` run should
    show up in Actions (`npx wrangler tail` in `relay/` shows the webhook
    arriving). For a short test, set the repo variable `MIN_MINUTES` to `1`
    first, and delete it afterwards.
 
-Every non-basketball "Other" activity of 20+ minutes in the window will be
-converted too. If you record other sports as "Other", raise `MIN_MINUTES` or
-stop the workflow from running.
+To check how it classifies your real history without touching anything, run
+the dry run with `LOOKBACK_DAYS=30`: each line shows the sport it would pick
+and why.
