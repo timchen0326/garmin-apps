@@ -5,6 +5,11 @@ get recorded as **Other**. Garmin syncs every activity to Strava when it
 uploads, and a later type change in Garmin never reaches Strava.
 `basketball_fix.py` works out what each session really was and fixes both:
 
+> **Note:** the GitHub Actions workflow that used to run this automatically
+> (`.github/workflows/basketball.yml`) has been removed. Run the script
+> locally (see [6. Test](#6-test)). The Actions, secrets and
+> `repository_dispatch` parts below are kept only for reference.
+
 1. **Garmin:** every `other` activity from the last 3 days that was **recorded
    on the vívosmart 5** and is at least 20 minutes long gets classified
    (below), then its type changes, and its name too if it's still Garmin's
@@ -27,7 +32,7 @@ Sports whose Garmin type doesn't exist on your account are skipped. Edit
 ## How it decides
 
 `classifier.py` checks these in order, and the first one that's sure wins.
-The Actions log shows which one decided each session.
+The log shows which one decided each session.
 
 Every session is recorded as **Other**, so its name doesn't help.
 
@@ -51,13 +56,11 @@ Every session is recorded as **Other**, so its name doesn't help.
 > Garmin Connect, or the history step learns the wrong thing.
 
 ```
-watch -> Garmin Connect -> auto-sync -> Strava --webhook--> relay/worker.js
-                                                  --repository_dispatch--> .github/workflows/basketball.yml
-                                                  --> basketball_fix.py (Garmin + Strava)
+watch -> Garmin Connect -> auto-sync -> Strava
+you, locally -> basketball_fix.py (Garmin + Strava)
 ```
 
-The workflow also runs once a day as a safety net, and by hand from the
-Actions tab. It runs the offline tests (`python -m unittest`) first.
+Run the offline tests with `python -m unittest` before a real run.
 
 | Env var | Default | |
 |---|---|---|
@@ -177,12 +180,7 @@ To remove it: `curl -X DELETE "https://www.strava.com/api/v3/push_subscriptions/
    DRY_RUN=1 LOOKBACK_DAYS=14 python basketball_fix.py
    ```
    Add the three `STRAVA_*` env vars to include the Strava check.
-2. **Actions**: Actions tab > Sport retag > Run workflow. Read the log.
-3. **End to end**: record a short **Other** activity on the watch and sync it.
-   Within a minute of it reaching Strava, a `repository_dispatch` run should
-   show up in Actions (`npx wrangler tail` in `relay/` shows the webhook
-   arriving). For a short test, set the repo variable `MIN_MINUTES` to `1`
-   first, and delete it afterwards.
+2. **For real**: drop `DRY_RUN=1` from the command above.
 
 To check how it classifies your real history without touching anything, run
 the dry run with `LOOKBACK_DAYS=30`: each line shows the sport it would pick
